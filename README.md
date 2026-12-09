@@ -36,13 +36,14 @@ of words ("rust" in "Pull requests") are left out.
 
 ### Scopes
 
-Narrow the search to one kind of thing, like Telescope's pickers. The keys
-are the ones Firefox's own address bar uses: type the symbol and a space at
-the start.
+Narrow the search to one kind of thing, like Telescope's pickers. Type the
+symbol and a space at the start. Most keys are the ones Firefox's own address
+bar uses; Firefox has no rearrange mode, so Arrange gets `=` ("line them up").
 
 | Key | Scope    | Before you type                     |
 | --- | -------- | ----------------------------------- |
 | `%` | Tabs     | all your tabs, most recent first    |
+| `=` | Arrange  | your tabs in tab bar order (below)  |
 | `*` | Marks    | your marks, most used first         |
 | `^` | History  | the sites you visited most recently |
 | `>` | Commands | everything you can do (see below)   |
@@ -53,7 +54,7 @@ box is clickable too.
 
 ### Rearrange tabs
 
-The **Arrange** scope (between Tabs and Marks, no prefix key) lists your tabs
+The **Arrange** scope (`=`, between Tabs and Marks) lists your tabs
 in tab bar order, one section per window, starting on the tab you're on.
 
 - **Alt+Up / Alt+Down** (**Option** on a Mac) moves the highlighted tab one

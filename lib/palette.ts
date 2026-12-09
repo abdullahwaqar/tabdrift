@@ -97,14 +97,14 @@ type ResultRow =
     /** `child` marks a page listed under an expanded site row. */
     | { kind: "history"; data: HistoryInfo; child?: boolean };
 
-/** Like Telescope's pickers: narrow the search to one kind of thing. The keys are the ones Firefox's address bar uses. */
+/** Like Telescope's pickers: narrow the search to one kind of thing. Most keys are borrowed from Firefox's address bar. */
 type Scope = "all" | "tabs" | "arrange" | "marks" | "history" | "commands";
 
 const SCOPES: { id: Scope; label: string; key: string; placeholder: string }[] = [
     { id: "all", label: "All", key: "", placeholder: "Search tabs, marks, history or the web, or paste a link..." },
     { id: "tabs", label: "Tabs", key: "%", placeholder: "Search open tabs..." },
-    // No prefix key: Firefox's address bar has none to borrow. Tab, a click, or Alt+Up/Down on a tab gets here.
-    { id: "arrange", label: "Arrange", key: "", placeholder: "Filter tabs. Drag a row, or move it with Alt+\u2191\u2193..." },
+    // Firefox's address bar has no key to borrow here, so "=" ("line them up"), free in both. Alt+Up/Down on a tab gets here too.
+    { id: "arrange", label: "Arrange", key: "=", placeholder: "Filter tabs. Drag a row, or move it with Alt+\u2191\u2193..." },
     { id: "marks", label: "Marks", key: "*", placeholder: "Search your marks... (Ctrl+B marks a row)" },
     { id: "history", label: "History", key: "^", placeholder: "Search history..." },
     { id: "commands", label: "Commands", key: ">", placeholder: "Run a command on this tab or window..." },
@@ -637,7 +637,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         if (!input) {
             return;
         }
-        const m = input.value.match(/^([%*^>])\s/);
+        const m = input.value.match(/^([%=*^>])\s/);
         const target = m ? SCOPES.find((s) => s.key === m[1]) : undefined;
         if (!target) {
             return;
@@ -2608,7 +2608,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 ["^git", "starts with"],
                 [".pdf$", "ends with"],
                 ["!jira", "leave out"],
-                ["% * ^ >", "tabs, marks, history, commands"],
+                ["% = * ^ >", "tabs, arrange, marks, history, commands"],
                 ...(containers.length > 0 ? ([[filterWord(containers[0]?.name ?? "work"), "tabs in that container"]] as [string, string][]) : []),
                 ["Ctrl+B", "mark or unmark a row"],
                 ["Tab", "next scope"],
