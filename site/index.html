@@ -102,7 +102,7 @@
                             "Marks: Tabdrift's own bookmarks, toggled with Ctrl+B or Alt+Shift+B",
                             "Scopes for tabs, marks, history and commands, like Telescope pickers",
                             "Rearrange tabs by dragging them or with Alt+Up/Down, including between windows",
-                            "Firefox containers: see each tab's container, filter with @work, reopen a tab in another container, create, rename and delete containers",
+                            "Firefox container support",
                             "Tab and window commands: pin, mute, unload, sort by site, merge windows, copy all links",
                             "Wide layout with a preview pane",
                             "History search grouped by site",
@@ -227,14 +227,6 @@
                                     "@type": "Answer",
                                     "text": "Yes. Type = and a space, or pick the Arrange scope, to see your tabs in tab bar order, one section per window. Drag a row to move its tab, or press Alt+Up or Alt+Down (Option on a Mac) to move the highlighted tab one place, and add Shift to send it to the start or end. A tab can move into another window the same way. Pinned tabs stay at the start of the tab bar."
                                 }
-                            },
-                            {
-                                "@type": "Question",
-                                "name": "Does Tabdrift work with Firefox containers?",
-                                "acceptedAnswer": {
-                                    "@type": "Answer",
-                                    "text": "Yes. Tabs in a container show its name in its colour. Type @ and a container’s name, like @work gmail, to list only that container’s tabs, and @none for tabs outside any container. Right arrow on a tab reopens it in another container. In the commands scope you can open a new tab in a container, and create, rename, recolour or delete containers."
-                                }
                             }
                         ]
                     }
@@ -288,9 +280,7 @@
                 border-bottom: 1px solid var(--border);
             }
             .nav .wrap {
-                /* Grows to a second row of links instead of pushing past the page edge. */
-                min-height: 64px;
-                padding-block: 12px;
+                height: 64px;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -315,10 +305,8 @@
             }
             .nav-links {
                 display: flex;
-                flex-wrap: wrap;
-                justify-content: flex-end;
                 align-items: center;
-                gap: 8px 18px;
+                gap: 18px;
                 font-size: 0.8125rem;
             }
             .nav-links a {
@@ -327,7 +315,7 @@
                 white-space: nowrap;
             }
             /* Not enough room for every section link: keep Screenshots and the button. */
-            @media (max-width: 1080px) {
+            @media (max-width: 1200px) {
                 .nav-links a:not(.nav-cta):not(:first-child) {
                     display: none;
                 }
@@ -1534,7 +1522,6 @@
                     <a href="#utilities">Utilities</a>
                     <a href="#cleanup">Clean up</a>
                     <a href="#arrange">Arrange</a>
-                    <a href="#containers">Containers</a>
                     <a href="#faq">FAQ</a>
                     <a
                         href="https://github.com/abdullahwaqar/tabdrift"
@@ -3030,65 +3017,13 @@
 
             <section class="block" id="containers">
                 <div class="block-head">
-                    <h2>Containers, from the keyboard</h2>
+                    <h2>Containers</h2>
                     <p>
-                        Keep work, personal and shopping logins apart without
-                        reaching for the mouse. Every tab shows the container
-                        it’s in, in that container’s colour.
+                        Tabs show their container. Type @ and a name to list
+                        its tabs, Right arrow on a tab to reopen it in another
+                        one, and &gt; to create, rename or delete containers.
                     </p>
                 </div>
-                <div class="util-grid">
-                    <div class="util-card">
-                        <h3>Filter by container</h3>
-                        <p>
-                            Type @ and a container’s name to list only its tabs.
-                            The start of a name is enough. Nothing open? The same
-                            search opens in a new tab in that container.
-                        </p>
-                        <div class="code-block">
-                            <span class="keep">@work</span> gmail<br />
-                            <span class="keep">@shop</span> wiki
-                            <span class="dim">&rarr; search it in Shopping</span><br />
-                            <span class="keep">@none</span>
-                            <span class="dim">tabs outside any container</span>
-                        </div>
-                    </div>
-                    <div class="util-card">
-                        <h3>Move a tab to another container</h3>
-                        <p>
-                            Right arrow on a tab, then Reopen in a container. The
-                            page opens again in the same spot in the container
-                            you pick, and the old tab closes. Firefox can’t
-                            switch a tab’s container in place.
-                        </p>
-                        <div class="key-row">
-                            <div>
-                                <span class="keycap">&rarr;</span>
-                                <span>tab actions, then Reopen in a container</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="util-card">
-                        <h3>Manage them in &gt;</h3>
-                        <p>
-                            Open a new tab in any container, make a new one, or
-                            pick one to rename it, change its colour, close its
-                            tabs or delete it. Closing and deleting ask for a
-                            second Enter.
-                        </p>
-                        <div class="key-row">
-                            <div>
-                                <span class="keycap">&gt;</span>
-                                <span>New tab in Work, New container, Manage containers</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <p class="util-note">
-                    Uses the contextualIdentities and cookies permissions.
-                    Firefox needs cookies before an extension can open a tab in
-                    a container. Tabdrift never reads your cookies.
-                </p>
             </section>
 
             <section class="block" id="customize">
@@ -3299,18 +3234,6 @@
                             place. Add Shift to send it to the start or end. A
                             tab can move into another window the same way, and
                             pinned tabs stay at the start of the tab bar.
-                        </p>
-                    </details>
-                    <details>
-                        <summary>Does Tabdrift work with Firefox containers?</summary>
-                        <p>
-                            Yes. Tabs in a container show its name in its
-                            colour. Type @ and a container’s name, like @work
-                            gmail, to list only that container’s tabs, and @none
-                            for tabs outside any container. Right arrow on a tab
-                            reopens it in another container. In the commands
-                            scope you can open a new tab in a container, and
-                            create, rename, recolour or delete containers.
                         </p>
                     </details>
                 </div>
