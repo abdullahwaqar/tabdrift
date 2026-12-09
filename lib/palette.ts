@@ -1628,7 +1628,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 id: `color-${color}`,
                 title: colorLabel(color),
                 sub: color === c.color ? "Its colour now" : `Makes ${c.name} ${colorLabel(color).toLowerCase()}`,
-                icon: CONTAINER_ICON,
+                icon: SWATCH_ICON,
                 color: COLOR_CODES[color],
                 run: async () => {
                     const reply = await containerRequest({ op: "update", cookieStoreId: id, color });
@@ -1736,7 +1736,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 id: `prompt-create-${color}`,
                 title: `Create ${name}`,
                 sub: `${colorLabel(color)}${taken ? ". You already have a container with this name" : ""}`,
-                icon: CONTAINER_ICON,
+                icon: SWATCH_ICON,
                 color: COLOR_CODES[color],
                 run: async () => {
                     const reply = await containerRequest({ op: "create", name, color });
@@ -2309,6 +2309,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         const box = containerOf(tab);
         if (box) {
             const tag = badge(box.name, "container");
+            tag.title = `Container: ${box.name}`;
             tag.style.setProperty("--c", colorOf(box));
             parts.push(tag);
         }
@@ -3393,6 +3394,8 @@ const GEAR_ICON = SVG(
 const CLOCK_ICON = SVG(`<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>`);
 const DOT_ICON = SVG(`<circle cx="12" cy="12" r="2" fill="currentColor"/>`);
 const CONTAINER_ICON = SVG(`<path d="M4 9h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9Z"/><path d="M4 9l2.5-4h11L20 9"/><path d="M10 13h4"/>`);
+/** A colour choice: filled, so the row shows the colour itself rather than an outline tinted with it. */
+const SWATCH_ICON = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="currentColor"/></svg>`;
 const PLUS_ICON = SVG(`<path d="M12 5v14"/><path d="M5 12h14"/>`);
 const EDIT_ICON = SVG(`<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>`);
 const MOVE_ICON = SVG(`<path d="M8 20V4"/><path d="m4 8 4-4 4 4"/><path d="M16 4v16"/><path d="m12 16 4 4 4-4"/>`);
@@ -3569,6 +3572,8 @@ const STYLES = `
     flex: 1;
     min-width: 0;
     overflow-y: auto;
+    /* Reaching the end of the list never scrolls the page behind the overlay. */
+    overscroll-behavior: contain;
     max-height: 50vh;
   }
   #wrapper[data-width="wide"] #results { max-height: 58vh; }
@@ -3597,6 +3602,7 @@ const STYLES = `
     border-left: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(0, 0, 0, 0.12);
     overflow-y: auto;
+    overscroll-behavior: contain;
     font-size: 12.5px;
     color: rgba(255, 255, 255, 0.75);
   }
@@ -3686,13 +3692,14 @@ const STYLES = `
 
   .badge.soft { background: none; color: rgba(255, 255, 255, 0.38); padding: 2px 2px; }
   .badge.star { background: rgba(250, 204, 21, 0.14); color: #fcd34d; }
-  .badge.container { color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+  /* The one badge that can be long. It gives way before the title does, down to its dot and an ellipsis. */
+  .badge.container { flex-shrink: 1; min-width: 3.2em; max-width: 140px; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
   .badge.container::before {
     content: "";
     display: inline-block;
     width: 6px;
     height: 6px;
-    margin-right: 5px;
+    margin-inline-end: 5px;
     border-radius: 50%;
     background: var(--c);
     vertical-align: 1px;
@@ -3782,7 +3789,7 @@ const STYLES = `
     font-size: 13px;
   }
 
-  .text { flex: 1; min-width: 0; }
+  .text { flex: 1 1 auto; min-width: 0; }
   .title {
     font-size: 14px;
     font-weight: 500;
