@@ -6,7 +6,20 @@ export default defineConfig({
         name: "Tabdrift",
         description: "A fast tab switcher. Default: Alt+Shift+K.",
         version: "2.3.1",
-        permissions: ["tabs", "activeTab", "storage", "scripting", "history", "clipboardWrite", "contextMenus", "topSites", "alarms"],
+        // contextualIdentities lists and edits containers; cookies lets tabs.create pick one.
+        permissions: [
+            "tabs",
+            "activeTab",
+            "storage",
+            "scripting",
+            "history",
+            "clipboardWrite",
+            "contextMenus",
+            "topSites",
+            "alarms",
+            "contextualIdentities",
+            "cookies",
+        ],
         // Asked for from the new tab page when you turn on "Notify when a session ends".
         optional_permissions: ["notifications"],
         commands: {

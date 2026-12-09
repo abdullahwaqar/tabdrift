@@ -108,6 +108,32 @@ second Enter.
 Tabs that are playing sound, muted or unloaded say so, and with more than one
 window open each tab shows which window it's in.
 
+### Containers
+
+Tabs in a Firefox container show its name in its colour, in every list and
+in the preview.
+
+- **Find a container's tabs**: type `@` and its name (`@work`, `@onlinebanking`
+  for "Online Banking", or the start of one) in the combined list, `%` or
+  Arrange. `@work gmail` lists the Gmail tabs in Work, and `@none` lists tabs
+  outside any container. Plain `work gmail` finds them too.
+- **Move a tab to another container**: **Right arrow** on it, "Reopen in a
+  container", then pick one (or "No container"). Firefox can't switch a tab's
+  container in place, so the page opens again right where the tab was, and
+  the old tab closes.
+- **In `>`**: "New tab in Work" for each container, "New container", and
+  "Manage containers". Manage lists every container with its tab count. Pick one
+  to open a tab in it, reopen the tab you're on in it, show its tabs, rename it,
+  change its colour, close its tabs, or delete it. Deleting a container closes
+  its tabs, so both ask for a second Enter.
+- **New container** and **Rename** use the search box for the name. A new
+  container gets a colour no other container has, or pick one from the list.
+  **Esc** cancels.
+
+Uses the `contextualIdentities` and `cookies` permissions. `cookies` is only
+there because Firefox requires it to open a tab in a container. Tabdrift
+never reads your cookies.
+
 ### More keys
 
 - **Ctrl+J / Ctrl+K** move down and up, like Telescope. **Page Up / Page

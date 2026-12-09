@@ -1,6 +1,9 @@
 import { defineBackground } from "wxt/utils/define-background";
 import { copyText } from "../lib/clipboard";
 import type { MovePlace, TabCommandId, TabCommandReply } from "../lib/commands";
+import { handleContainerRequest } from "../lib/container-ops";
+import type { ContainerRequest } from "../lib/containers";
+import { CONTAINERS_MESSAGE } from "../lib/containers";
 import { canMark, handleMarkRequest, MARKS_MESSAGE, markStore } from "../lib/marks";
 import type { Prepared, Ranked } from "../lib/match";
 import { displayUrl, historyBoost, hostOf, plainWords, prepare, rankPrepared } from "../lib/match";
@@ -94,6 +97,16 @@ export default defineBackground(() => {
         }
         // The page the overlay is on, or for the popup, the tab it was opened over.
         const originTabId: number | undefined = sender.tab?.id ?? (Number.isInteger(message?.fromTabId) ? message.fromTabId : undefined);
+
+        if (message?.action === CONTAINERS_MESSAGE && message.request && typeof message.request.op === "string") {
+            handleContainerRequest(message.request as ContainerRequest, originTabId)
+                .then(sendResponse)
+                .catch((err) => {
+                    console.error("[tabdrift] container request failed:", err);
+                    sendResponse({ success: false, message: "Firefox said no to that container change" });
+                });
+            return true;
+        }
 
         if (message?.action === "getTabs") {
             // The overlay just opened: get history ready while you start typing.

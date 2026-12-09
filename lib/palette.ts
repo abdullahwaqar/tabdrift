@@ -1,5 +1,18 @@
 import { copyText } from "./clipboard";
 import type { MovePlace, MoveTabReply, TabCommandId, TabCommandReply } from "./commands";
+import type { ContainerColor, ContainerInfo, ContainerReply, ContainerRequest } from "./containers";
+import {
+    COLOR_CODES,
+    CONTAINER_COLORS,
+    CONTAINERS_MESSAGE,
+    cleanName,
+    DEFAULT_STORE,
+    filterWord,
+    isContainer,
+    parseContainerFilter,
+    reopenTarget,
+    unusedColor,
+} from "./containers";
 import type { Mark } from "./marks";
 import { canMark, getMarks, noteOpened, onMarksChanged, toggleMark } from "./marks";
 import type { Prepared, Ranked } from "./match";
@@ -69,6 +82,8 @@ interface CommandRow {
     confirm?: boolean;
     /** Tabs the command will close, listed in the preview and on the armed row. */
     tabs?: TabInfo[];
+    /** Tints the icon, for a container's colour. */
+    color?: string;
     run: (stay: boolean) => Promise<void> | void;
 }
 
@@ -102,7 +117,14 @@ interface Detail {
     returnIndex: number;
     /** Set for a tab's action list, so it can be rebuilt after pinning, muting and so on. */
     tabId?: number;
+    /** Rebuilds the rows after a change, for lists that aren't about one tab (containers). */
+    rebuild?: () => Pick<Detail, "title" | "rows"> | null;
+    /** The list this one was opened from. Left arrow and Esc go back to it. */
+    back?: Detail | null;
 }
+
+/** Typing a name instead of a search: for a new container, or a new name for one. */
+type NamePrompt = { kind: "create" } | { kind: "rename"; container: ContainerInfo };
 
 /** Recent history answers from memory, so it's asked right away. */
 const SEARCH_DEBOUNCE_MS = 0;
@@ -264,6 +286,14 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
     let markedKeys = new Set<string>();
     let markResults: Mark[] = [];
     let commandRows: CommandRow[] = [];
+    /** Firefox containers, empty when they're off. */
+    let containers: ContainerInfo[] = [];
+    /** Set while the search box takes a container name. */
+    let namePrompt: NamePrompt | null = null;
+    /** Set while an "@work" word narrows the tabs, for the section titles and the "open in" rows. */
+    let containerFilter: { stores: Set<string>; label: string } | null = null;
+    /** Whether this browser has containers turned on, so the container commands can work. */
+    let containersOn = false;
     let utilities: UtilAction[] = [];
     let webRows: WebRow[] = [];
     /** Where the query matched each result, for highlighting. Rebuilt on every search. */
@@ -312,7 +342,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
     let openByKeyFor: TabInfo[] | null = null;
     /** Tabs ready for the matcher, rebuilt only when the tabs or marks change. */
     let preparedTabs: Prepared<TabInfo>[] = [];
-    let preparedTabsFor: { tabs: TabInfo[]; marks: Mark[] } | null = null;
+    let preparedTabsFor: { tabs: TabInfo[]; marks: Mark[]; containers: ContainerInfo[] } | null = null;
     const preparedMarks = new WeakMap<Mark, Prepared<Mark>>();
 
     let input: HTMLInputElement | null = null;
@@ -547,6 +577,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
 
         // Take focus straight away, before the tab list has even loaded.
         scope = "all";
+        namePrompt = null;
         if (input) {
             input.value = initialText;
             takeScopePrefix();
@@ -555,7 +586,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         }
         renderScopes();
 
-        tabs = await send({ action: "getTabs" });
+        [tabs, containers] = await Promise.all([send<TabInfo[]>({ action: "getTabs" }), fetchContainers()]);
         closedCount = 0;
         openedCount = 0;
         hintFlash = null;
@@ -621,6 +652,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
             input?.focus();
             return;
         }
+        namePrompt = null;
         scope = next;
         renderScopes();
         input?.focus();
@@ -642,7 +674,11 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         for (const btn of scopesEl.querySelectorAll<HTMLButtonElement>(".scope")) {
             btn.classList.toggle("on", btn.dataset.scope === scope);
         }
-        const placeholder = SCOPES.find((s) => s.id === scope)?.placeholder ?? "";
+        const placeholder = namePrompt
+            ? namePrompt.kind === "create"
+                ? "Name the new container, then pick a colour..."
+                : `New name for ${namePrompt.container.name}...`
+            : (SCOPES.find((s) => s.id === scope)?.placeholder ?? "");
         input.placeholder = IS_MAC ? placeholder.replace("Alt+", "⌥") : placeholder;
     }
 
@@ -703,7 +739,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
     }
 
     function rankTabs(q: string): TabInfo[] {
-        if (preparedTabsFor?.tabs !== tabs || preparedTabsFor.marks !== marks) {
+        if (preparedTabsFor?.tabs !== tabs || preparedTabsFor.marks !== marks || preparedTabsFor.containers !== containers) {
             const now = Date.now();
             preparedTabs = tabs.map((t) =>
                 prepare({
@@ -711,10 +747,12 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                     title: t.title || "",
                     sub: displayUrl(t.url),
                     host: hostOf(t.url),
+                    // "work gmail" finds Gmail in the Work container.
+                    extra: containerOf(t)?.name,
                     boost: recencyBoost(t.lastAccessed, now) * 0.5 + (isMarked(t.url) ? MARK_BOOST / 2 : 0),
                 }),
             );
-            preparedTabsFor = { tabs, marks };
+            preparedTabsFor = { tabs, marks, containers };
         }
         return remember(rankPrepared(preparedTabs, q));
     }
@@ -806,6 +844,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         historyResults = [];
         markResults = [];
         commandRows = [];
+        containerFilter = null;
         utilities = [];
         webRows = [];
         webFirst = false;
@@ -814,12 +853,27 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
     function refresh(query: string) {
         const q = query.trim();
         clearResults();
+        // "@work" narrows tabs to a container. Only words that name one count.
+        const inside = namePrompt || !containers.length ? { stores: null, rest: q } : parseContainerFilter(q, containers);
+        const narrow = (list: TabInfo[]) => (inside.stores ? list.filter((t) => inside.stores?.has(t.cookieStoreId ?? DEFAULT_STORE)) : list);
+        let historyQuery = q;
 
-        if (scope === "tabs") {
-            filtered = q ? rankTabs(q) : recentTabs();
-            actions = computeActions(q);
+        if (inside.stores && !namePrompt) {
+            containerFilter = { stores: inside.stores, label: storesLabel(inside.stores) };
+        }
+
+        if (namePrompt) {
+            commandRows = promptRows(q);
         } else if (scope === "arrange") {
-            filtered = arrangeTabs(q);
+            filtered = narrow(arrangeTabs(inside.rest));
+        } else if (scope === "tabs" || (scope === "all" && inside.stores)) {
+            // Asking for a container's tabs: marks and history have no container, so they stay out.
+            filtered = narrow(inside.rest ? rankTabs(inside.rest) : recentTabs());
+            actions = computeActions(q, filtered);
+            if (inside.stores) {
+                commandRows = openInContainerRows(inside.stores, inside.rest);
+                historyQuery = "";
+            }
         } else if (scope === "commands") {
             const all = buildCommands();
             commandRows = q
@@ -850,7 +904,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
 
         selectedIndex = defaultIndex();
         renderResults();
-        queueSearch(q);
+        queueSearch(historyQuery);
     }
 
     /** Search and "go to" rows. See planWebRows in web-rows.ts for when they go on top. */
@@ -1091,7 +1145,11 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
 
     function closeDetail() {
         const back = detail?.returnIndex ?? defaultIndex();
-        detail = null;
+        detail = detail?.back ?? null;
+        const rebuilt = detail?.rebuild?.();
+        if (detail && rebuilt) {
+            Object.assign(detail, rebuilt);
+        }
         armedId = null;
         selectedIndex = Math.min(back, Math.max(0, getRows().length - 1));
         renderResults();
@@ -1148,8 +1206,23 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         const openDetailFor = detail?.tabId;
         const title = detail?.title;
         const returnIndex = detail?.returnIndex ?? defaultIndex();
-        tabs = await send({ action: "getTabs" });
-        if (openDetailFor !== undefined) {
+        [tabs, containers] = await Promise.all([send<TabInfo[]>({ action: "getTabs" }), fetchContainers()]);
+        if (detail?.rebuild) {
+            const rebuilt = detail.rebuild();
+            if (rebuilt) {
+                Object.assign(detail, rebuilt);
+            } else {
+                // The container it was about is gone. Back to the list it came from.
+                detail = detail.back ?? null;
+                const parent = detail?.rebuild?.();
+                if (detail && parent) {
+                    Object.assign(detail, parent);
+                } else {
+                    detail = null;
+                    refresh(input?.value ?? "");
+                }
+            }
+        } else if (openDetailFor !== undefined) {
             const tab = tabs.find((t) => t.id === openDetailFor);
             if (tab) {
                 detail = {
@@ -1244,6 +1317,18 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
             keywords: "detach split",
             run: () => tabCommand("new-window", tab.id, true),
         });
+        if (canReopen(tab)) {
+            const box = containerOf(tab);
+            rows.push({
+                id: "tab-container",
+                title: `Reopen ${noun} in a container`,
+                sub: box ? `In ${box.name} now` : "Not in a container now",
+                icon: CONTAINER_ICON,
+                color: box ? colorOf(box) : undefined,
+                keywords: "container identity account profile switch move",
+                run: () => openReopenPicker(tab),
+            });
+        }
         if (!tab.active && !tab.discarded) {
             rows.push({
                 id: "tab-discard",
@@ -1322,6 +1407,422 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 },
             });
         }
+        return rows;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* Containers                                                             */
+    /* ---------------------------------------------------------------------- */
+
+    async function fetchContainers(): Promise<ContainerInfo[]> {
+        const reply = await send<ContainerReply | undefined>({ action: CONTAINERS_MESSAGE, request: { op: "list" } }).catch(() => undefined);
+        containersOn = reply?.success === true;
+        return reply?.containers ?? [];
+    }
+
+    function containerOf(tab: TabInfo): ContainerInfo | undefined {
+        return isContainer(tab.cookieStoreId) ? containers.find((c) => c.cookieStoreId === tab.cookieStoreId) : undefined;
+    }
+
+    function colorOf(c: ContainerInfo): string {
+        return c.colorCode || COLOR_CODES[c.color as ContainerColor] || COLOR_CODES.toolbar;
+    }
+
+    function tabsIn(cookieStoreId: string): TabInfo[] {
+        return tabs.filter((t) => (t.cookieStoreId ?? DEFAULT_STORE) === cookieStoreId);
+    }
+
+    function canReopen(tab: TabInfo): boolean {
+        return containers.length > 0 && !tab.incognito && reopenTarget(tab.url, browser.runtime.getURL("/newtab.html")).ok;
+    }
+
+    /** Asks the background to change something. Requests that move you elsewhere close the overlay first. */
+    async function containerRequest(request: ContainerRequest, closes = false): Promise<ContainerReply | undefined> {
+        if (closes) {
+            hideOverlay();
+        }
+        const reply = await send<ContainerReply | undefined>({ action: CONTAINERS_MESSAGE, request }).catch(() => undefined);
+        if (closes) {
+            if (reply && !reply.success && reply.message) {
+                showToast(reply.message);
+            }
+            return reply;
+        }
+        flashHint(reply?.message ?? (reply?.success ? "✓ Done" : "That didn't work"));
+        await reloadTabs();
+        return reply;
+    }
+
+    /** Opens a list on top of the current one (or the results). Left arrow or Esc comes back. */
+    function pushDetail(next: Pick<Detail, "title" | "rows" | "rebuild">) {
+        detail = { ...next, returnIndex: selectedIndex, back: detail };
+        armedId = null;
+        selectedIndex = 0;
+        renderResults();
+    }
+
+    const asRows = (list: CommandRow[]): ResultRow[] => list.map((data): ResultRow => ({ kind: "cmd", data }));
+
+    function openReopenPicker(tab: TabInfo) {
+        const from = tab.cookieStoreId ?? DEFAULT_STORE;
+        const rows: CommandRow[] = containers
+            .filter((c) => c.cookieStoreId !== from)
+            .map((c) => ({
+                id: `reopen-${c.cookieStoreId}`,
+                title: c.name,
+                sub: `Opens the page again in ${c.name}, with that container's logins`,
+                icon: CONTAINER_ICON,
+                color: colorOf(c),
+                run: () => reopenIn(tab, c.cookieStoreId),
+            }));
+        if (isContainer(from)) {
+            rows.push({
+                id: "reopen-default",
+                title: "No container",
+                sub: "Opens the page again as a normal tab",
+                icon: CONTAINER_ICON,
+                run: () => reopenIn(tab, DEFAULT_STORE),
+            });
+        }
+        pushDetail({ title: `Reopen in · ${(tab.title || hostLabel(tab.url) || "Untitled").slice(0, 40)}`, rows: asRows(rows) });
+    }
+
+    async function reopenIn(tab: TabInfo, cookieStoreId: string) {
+        // The tab is replaced by a new one, so the lists about it are done with.
+        detail = null;
+        await containerRequest({ op: "reopen", tabId: tab.id, cookieStoreId }, !!tab.current);
+    }
+
+    function containerListView(): Pick<Detail, "title" | "rows"> {
+        const rows: CommandRow[] = containers.map((c) => {
+            const count = tabsIn(c.cookieStoreId).length;
+            return {
+                id: `ctr-${c.cookieStoreId}`,
+                title: c.name,
+                sub: count > 0 ? `${plural(count, "open tab")}. Enter for options` : "No open tabs. Enter for options",
+                icon: CONTAINER_ICON,
+                color: colorOf(c),
+                run: () => openContainerDetail(c.cookieStoreId),
+            };
+        });
+        rows.push(newContainerRow());
+        return { title: `Containers · ${containers.length}`, rows: asRows(rows) };
+    }
+
+    function openContainerList() {
+        pushDetail({ ...containerListView(), rebuild: containerListView });
+    }
+
+    function newContainerRow(): CommandRow {
+        return {
+            id: "ctr-new",
+            title: "New container",
+            sub: "Type its name, then pick a colour",
+            icon: PLUS_ICON,
+            keywords: "container create add identity",
+            run: () => startPrompt({ kind: "create" }),
+        };
+    }
+
+    function containerView(id: string): Pick<Detail, "title" | "rows"> | null {
+        const c = containers.find((x) => x.cookieStoreId === id);
+        if (!c) {
+            return null;
+        }
+        const inside = tabsIn(id);
+        const closable = inside.filter((t) => !t.pinned && !t.current);
+        const here = tabs.find((t) => t.current);
+        const rows: CommandRow[] = [
+            {
+                id: "ctr-open",
+                title: `New tab in ${c.name}`,
+                sub: "Opens a blank tab in this container",
+                icon: PLUS_ICON,
+                color: colorOf(c),
+                run: () => void containerRequest({ op: "open", cookieStoreId: id }, true),
+            },
+        ];
+        if (here && canReopen(here) && (here.cookieStoreId ?? DEFAULT_STORE) !== id) {
+            rows.push({
+                id: "ctr-reopen-here",
+                title: `Reopen this tab in ${c.name}`,
+                sub: here.title || displayUrl(here.url),
+                icon: CONTAINER_ICON,
+                color: colorOf(c),
+                run: () => reopenIn(here, id),
+            });
+        }
+        if (inside.length > 0) {
+            rows.push({
+                id: "ctr-show",
+                title: `Show its ${plural(inside.length, "tab")}`,
+                sub: `Lists them under %. ${filterWord(c.name)} in any search does the same`,
+                icon: ARROW_ICON,
+                run: () => showContainerTabs(c),
+            });
+        }
+        rows.push(
+            {
+                id: "ctr-rename",
+                title: `Rename ${c.name}`,
+                sub: "Type the new name",
+                icon: EDIT_ICON,
+                run: () => startPrompt({ kind: "rename", container: c }),
+            },
+            {
+                id: "ctr-color",
+                title: "Change colour",
+                sub: `${colorLabel(c.color)} now`,
+                icon: CONTAINER_ICON,
+                color: colorOf(c),
+                run: () => openColorPicker(id),
+            },
+        );
+        if (closable.length > 0) {
+            rows.push({
+                id: `ctr-close-${id}`,
+                title: `Close its ${plural(closable.length, "tab")}`,
+                sub: "Pinned tabs and this tab stay. Press Enter twice",
+                icon: TRASH_ICON,
+                confirm: true,
+                tabs: closable,
+                run: () => void containerRequest({ op: "close-tabs", cookieStoreId: id }),
+            });
+        }
+        rows.push({
+            id: `ctr-delete-${id}`,
+            title: `Delete ${c.name}`,
+            sub: inside.length > 0 ? `Also closes its ${plural(inside.length, "tab")}, pinned ones too. Press Enter twice` : "Press Enter twice",
+            icon: TRASH_ICON,
+            confirm: true,
+            tabs: inside.length > 0 ? inside : undefined,
+            // Deleting the container this overlay's tab is in closes the overlay with it.
+            run: () =>
+                void containerRequest(
+                    { op: "remove", cookieStoreId: id },
+                    inside.some((t) => t.current),
+                ),
+        });
+        return { title: `Container · ${c.name}`, rows: asRows(rows) };
+    }
+
+    function openContainerDetail(id: string) {
+        const view = containerView(id);
+        if (view) {
+            pushDetail({ ...view, rebuild: () => containerView(id) });
+        }
+    }
+
+    function colorLabel(color: string): string {
+        const name = color === "toolbar" ? "grey" : color;
+        return name.charAt(0).toUpperCase() + name.slice(1);
+    }
+
+    function colorView(id: string): Pick<Detail, "title" | "rows"> | null {
+        const c = containers.find((x) => x.cookieStoreId === id);
+        if (!c) {
+            return null;
+        }
+        const rows = CONTAINER_COLORS.map(
+            (color): CommandRow => ({
+                id: `color-${color}`,
+                title: colorLabel(color),
+                sub: color === c.color ? "Its colour now" : `Makes ${c.name} ${colorLabel(color).toLowerCase()}`,
+                icon: CONTAINER_ICON,
+                color: COLOR_CODES[color],
+                run: async () => {
+                    const reply = await containerRequest({ op: "update", cookieStoreId: id, color });
+                    if (reply?.success) {
+                        closeDetail();
+                    }
+                },
+            }),
+        );
+        return { title: `Colour · ${c.name}`, rows: asRows(rows) };
+    }
+
+    function openColorPicker(id: string) {
+        const view = colorView(id);
+        if (view) {
+            pushDetail({ ...view, rebuild: () => colorView(id) });
+            // Start on the colour it has now.
+            selectedIndex = Math.max(
+                0,
+                view.rows.findIndex((r) => r.kind === "cmd" && r.data.sub === "Its colour now"),
+            );
+            renderResults();
+        }
+    }
+
+    /** The Tabs scope with "@work" typed in, so you can keep narrowing. */
+    function showContainerTabs(c: ContainerInfo) {
+        detail = null;
+        namePrompt = null;
+        scope = "tabs";
+        if (input) {
+            input.value = `${filterWord(c.name)} `;
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+        }
+        renderScopes();
+        refresh(input?.value ?? "");
+    }
+
+    /** The search box takes a container name until Enter or Esc. */
+    function startPrompt(next: NamePrompt) {
+        detail = null;
+        namePrompt = next;
+        scope = "commands";
+        if (input) {
+            input.value = next.kind === "rename" ? next.container.name : "";
+            input.focus();
+            // Typing replaces the old name, the arrow keys edit it.
+            input.select();
+        }
+        renderScopes();
+        refresh(input?.value ?? "");
+    }
+
+    function endPrompt() {
+        namePrompt = null;
+        if (input) {
+            input.value = "";
+        }
+        renderScopes();
+        refresh("");
+    }
+
+    function promptRows(q: string): CommandRow[] {
+        const prompt = namePrompt;
+        if (!prompt) {
+            return [];
+        }
+        const name = cleanName(q);
+        if (!name) {
+            return [
+                {
+                    id: "prompt-empty",
+                    title: prompt.kind === "create" ? "Type a name for the new container" : `Type a new name for ${prompt.container.name}`,
+                    sub: "Esc cancels",
+                    icon: EDIT_ICON,
+                    run: () => flashHint("Type a name first"),
+                },
+            ];
+        }
+        if (prompt.kind === "rename") {
+            const c = prompt.container;
+            return [
+                {
+                    id: "prompt-rename",
+                    title: `Rename ${c.name} to ${name}`,
+                    sub: "Enter renames it. Esc cancels",
+                    icon: EDIT_ICON,
+                    color: colorOf(c),
+                    run: async () => {
+                        const reply = await containerRequest({ op: "update", cookieStoreId: c.cookieStoreId, name });
+                        if (reply?.success) {
+                            endPrompt();
+                            openContainerList();
+                            openContainerDetail(c.cookieStoreId);
+                        }
+                    },
+                },
+            ];
+        }
+        const taken = containers.some((c) => c.name.toLowerCase() === name.toLowerCase());
+        const first = unusedColor(containers);
+        return [first, ...CONTAINER_COLORS.filter((c) => c !== first)].map(
+            (color): CommandRow => ({
+                id: `prompt-create-${color}`,
+                title: `Create ${name}`,
+                sub: `${colorLabel(color)}${taken ? ". You already have a container with this name" : ""}`,
+                icon: CONTAINER_ICON,
+                color: COLOR_CODES[color],
+                run: async () => {
+                    const reply = await containerRequest({ op: "create", name, color });
+                    if (reply?.success) {
+                        endPrompt();
+                    }
+                },
+            }),
+        );
+    }
+
+    /** "Shopping", "Work or Workshop", "no container". */
+    function storesLabel(stores: Set<string>): string {
+        const names = [...stores].map((id) => (isContainer(id) ? (containers.find((c) => c.cookieStoreId === id)?.name ?? "that container") : "no container"));
+        return names.length > 2 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names.join(" or ");
+    }
+
+    /**
+     * "@shopping wiki" with no Shopping tab to switch to: search it, or open the address, in Shopping.
+     * Only when the filter names a single container, so it's clear where the tab goes.
+     */
+    function openInContainerRows(stores: Set<string>, rest: string): CommandRow[] {
+        if (stores.size !== 1) {
+            return [];
+        }
+        const id = [...stores][0] as string;
+        const box = containers.find((c) => c.cookieStoreId === id);
+        const name = box?.name ?? "no container";
+        const where = box ? `in ${name}` : "outside any container";
+        const color = box ? colorOf(box) : undefined;
+        const rows: CommandRow[] = [];
+        if (rest) {
+            const web = planWeb(rest, {
+                engineId: settings?.searchEngine,
+                hasTabs: false,
+                hasUtilities: false,
+                hasMarks: false,
+                providers: settings?.providersOn ? activeProviders(settings.customProviders ?? [], settings.builtinProvidersOn ?? true) : [],
+            }).rows[0];
+            if (web) {
+                rows.push({
+                    id: `ctr-web-${id}`,
+                    title: web.id === "go" ? `Open ${web.title} ${where}` : `${web.sub}: ${web.title}`,
+                    sub: `Opens a new tab ${where}`,
+                    icon: web.id === "go" ? GLOBE_ICON : SEARCH_ICON,
+                    color,
+                    run: () => void containerRequest({ op: "open", cookieStoreId: id, url: web.url }, true),
+                });
+            }
+        }
+        rows.push({
+            id: `ctr-blank-${id}`,
+            title: box ? `New tab in ${name}` : "New tab outside any container",
+            sub: "Opens a blank tab",
+            icon: PLUS_ICON,
+            color,
+            run: () => void containerRequest({ op: "open", cookieStoreId: id }, true),
+        });
+        return rows;
+    }
+
+    /** Container rows for the ">" scope. */
+    function containerCommands(): CommandRow[] {
+        if (!containersOn) {
+            return [];
+        }
+        const rows: CommandRow[] = containers.map((c) => ({
+            id: `ctr-tab-${c.cookieStoreId}`,
+            title: `New tab in ${c.name}`,
+            sub: "Opens a blank tab in this container",
+            icon: PLUS_ICON,
+            color: colorOf(c),
+            keywords: "container open identity",
+            run: () => void containerRequest({ op: "open", cookieStoreId: c.cookieStoreId }, true),
+        }));
+        if (containers.length > 0) {
+            rows.push({
+                id: "ctr-manage",
+                title: "Manage containers",
+                sub: "Rename, recolour or delete one, or close its tabs",
+                icon: CONTAINER_ICON,
+                keywords: "containers identities list edit delete rename colour color",
+                run: () => openContainerList(),
+            });
+        }
+        rows.push(newContainerRow());
         return rows;
     }
 
@@ -1439,6 +1940,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 },
             );
         }
+        rows.push(...containerCommands());
         rows.push({
             id: "open-settings",
             title: "Open Tabdrift settings",
@@ -1469,8 +1971,15 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
             return detail.rows;
         }
         const markRows = markResults.map((data): ResultRow => ({ kind: "mark", data }));
-        if (scope === "tabs") {
-            return [...actions.map((data): ResultRow => ({ kind: "action", data })), ...filtered.map((data): ResultRow => ({ kind: "tab", data }))];
+        if (namePrompt) {
+            return commandRows.map((data): ResultRow => ({ kind: "cmd", data }));
+        }
+        if (scope === "tabs" || (scope === "all" && containerFilter)) {
+            return [
+                ...actions.map((data): ResultRow => ({ kind: "action", data })),
+                ...filtered.map((data): ResultRow => ({ kind: "tab", data })),
+                ...commandRows.map((data): ResultRow => ({ kind: "cmd", data })),
+            ];
         }
         if (scope === "arrange") {
             return filtered.map((data): ResultRow => ({ kind: "tab", data }));
@@ -1521,8 +2030,11 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         if (kind === "action") {
             return "Clean up";
         }
+        if (kind === "cmd" && containerFilter && !namePrompt && scope !== "commands") {
+            return `Open in ${containerFilter.label}`;
+        }
         if (kind === "cmd") {
-            return "Commands";
+            return namePrompt ? (namePrompt.kind === "create" ? "New container" : `Rename \u00b7 ${namePrompt.container.name}`) : "Commands";
         }
         if (kind === "mark") {
             return scope === "marks" ? `Marks \u00b7 ${markResults.length}` : "Marks";
@@ -1532,6 +2044,9 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 return input?.value.trim() ? "History" : "Recently visited";
             }
             return "From history";
+        }
+        if (containerFilter) {
+            return `${containerFilter.label} tabs \u00b7 ${filtered.length}`;
         }
         if (!input?.value.trim()) {
             return `Recent tabs · ${filtered.length}`;
@@ -1636,7 +2151,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         if (row && rowLink(row)) {
             parts.push("Ctrl+Y copy link");
         }
-        parts.push("Esc close");
+        parts.push(namePrompt ? "Esc cancel" : "Esc close");
         hintEl.textContent = parts.join(dot);
     }
 
@@ -1750,8 +2265,12 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
 
     function buildCommandRow(cmd: CommandRow): HTMLElement[] {
         const armed = armedId === cmd.id;
+        const icon = iconSpan(cmd.icon);
+        if (cmd.color) {
+            icon.style.color = cmd.color;
+        }
         return [
-            iconSpan(cmd.icon),
+            icon,
             textBlock(armed ? `${cmd.title}? Press Enter again` : cmd.title, armed && cmd.tabs ? tabSummary(cmd.tabs) : cmd.sub, { key: cmd }),
             badge(cmd.confirm ? "confirm" : "run"),
         ];
@@ -1786,6 +2305,12 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         }
         if (tab.discarded) {
             parts.push(badge("unloaded", "soft"));
+        }
+        const box = containerOf(tab);
+        if (box) {
+            const tag = badge(box.name, "container");
+            tag.style.setProperty("--c", colorOf(box));
+            parts.push(tag);
         }
         if (windows.size > 1 && !arrange) {
             parts.push(badge(`win ${windows.get(tab.windowId) ?? "?"}`, "soft"));
@@ -1916,6 +2441,9 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
             return typed ? "No matching tabs" : "No other tabs open";
         }
         if (scope === "arrange") {
+            if (containerFilter) {
+                return `No ${containerFilter.label} tabs match`;
+            }
             return typed ? "No matching tabs" : "No tabs to arrange";
         }
         if (scope === "marks") {
@@ -2080,6 +2608,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 [".pdf$", "ends with"],
                 ["!jira", "leave out"],
                 ["% * ^ >", "tabs, marks, history, commands"],
+                ...(containers.length > 0 ? ([[filterWord(containers[0]?.name ?? "work"), "tabs in that container"]] as [string, string][]) : []),
                 ["Ctrl+B", "mark or unmark a row"],
                 ["Tab", "next scope"],
                 [`${altLabel()}\u2191\u2193`, "rearrange tabs"],
@@ -2096,6 +2625,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
             urlBlock(t.url);
             meta([
                 ["Last used", t.current ? "now" : ago(t.lastAccessed)],
+                ["Container", containerOf(t)?.name],
                 ["Window", windows.size > 1 ? `${windows.get(t.windowId)} of ${windows.size}` : undefined],
                 ["Position", t.index !== undefined ? `tab ${t.index + 1}` : undefined],
                 [
@@ -2116,7 +2646,9 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 "p-tip",
                 arranging()
                     ? `${altLabel()}\u2191\u2193 moves it one place, with Shift to the start or end. Or drag the row`
-                    : "\u2192 pin, mute, move, copy, unload or close it",
+                    : containers.length > 0
+                      ? "\u2192 pin, mute, move, copy, unload, close it or reopen it in a container"
+                      : "\u2192 pin, mute, move, copy, unload or close it",
             );
         } else if (row.kind === "history") {
             const h = row.data;
@@ -2743,6 +3275,9 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 closeDetail();
             }
             cycleScope(e.shiftKey ? -1 : 1);
+        } else if (e.key === "Backspace" && namePrompt && input?.value === "" && !e.repeat) {
+            e.preventDefault();
+            endPrompt();
         } else if (e.key === "Backspace" && scope !== "all" && input?.value === "" && !e.repeat) {
             // Like deleting Telescope's prompt prefix: back to searching everything.
             e.preventDefault();
@@ -2751,6 +3286,8 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
             e.preventDefault();
             if (detail) {
                 closeDetail();
+            } else if (namePrompt) {
+                endPrompt();
             } else {
                 hideOverlay();
             }
@@ -2855,6 +3392,9 @@ const GEAR_ICON = SVG(
 );
 const CLOCK_ICON = SVG(`<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>`);
 const DOT_ICON = SVG(`<circle cx="12" cy="12" r="2" fill="currentColor"/>`);
+const CONTAINER_ICON = SVG(`<path d="M4 9h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9Z"/><path d="M4 9l2.5-4h11L20 9"/><path d="M10 13h4"/>`);
+const PLUS_ICON = SVG(`<path d="M12 5v14"/><path d="M5 12h14"/>`);
+const EDIT_ICON = SVG(`<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>`);
 const MOVE_ICON = SVG(`<path d="M8 20V4"/><path d="m4 8 4-4 4 4"/><path d="M16 4v16"/><path d="m12 16 4 4 4-4"/>`);
 const GRIP_ICON = `<svg viewBox="0 0 12 16" fill="currentColor"><circle cx="3.5" cy="3" r="1.4"/><circle cx="8.5" cy="3" r="1.4"/><circle cx="3.5" cy="8" r="1.4"/><circle cx="8.5" cy="8" r="1.4"/><circle cx="3.5" cy="13" r="1.4"/><circle cx="8.5" cy="13" r="1.4"/></svg>`;
 
@@ -3146,6 +3686,17 @@ const STYLES = `
 
   .badge.soft { background: none; color: rgba(255, 255, 255, 0.38); padding: 2px 2px; }
   .badge.star { background: rgba(250, 204, 21, 0.14); color: #fcd34d; }
+  .badge.container { color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+  .badge.container::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: var(--c);
+    vertical-align: 1px;
+  }
   .row.child .util-icon { color: rgba(255, 255, 255, 0.3); }
 
   .favicon { width: 18px; height: 18px; flex-shrink: 0; border-radius: 3px; }
