@@ -396,6 +396,8 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
 
         host = document.createElement("div");
         host.id = "tabdrift-overlay-host";
+        // The overlay is English only. On a right-to-left page it would inherit "rtl" and mirror half its layout.
+        host.dir = "ltr";
         if (inPopup) {
             document.body.appendChild(host);
         } else {
@@ -3126,6 +3128,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         if (!toastHost) {
             toastHost = document.createElement("div");
             toastHost.id = "tabdrift-toast-host";
+            toastHost.dir = "ltr";
             toastHost.style.cssText = "position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 2147483647; pointer-events: none;";
             const root = toastHost.attachShadow({ mode: "closed" });
             root.innerHTML = `${TOAST_STYLES}<div id="toast" role="status"></div>`;
@@ -3554,7 +3557,8 @@ const STYLES = `
     white-space: nowrap;
     transition: background 0.1s ease, color 0.1s ease;
   }
-  .scope:hover { color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.06); }
+  /* Hover styles only where there's a real pointer. On touch, :hover sticks after a tap and looks selected. */
+  @media (hover: hover) { .scope:hover { color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.06); } }
   .scope.on { color: #fff; background: color-mix(in srgb, var(--accent) 34%, transparent); }
   .scope kbd {
     font: 600 10.5px/1 ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
@@ -3663,8 +3667,10 @@ const STYLES = `
     cursor: pointer;
     transition: background 0.08s ease;
   }
-  .row:hover { background: rgba(255, 255, 255, 0.05); }
-  #results.keys .row:not(.selected):hover { background: none; }
+  @media (hover: hover) {
+    .row:hover { background: rgba(255, 255, 255, 0.05); }
+    #results.keys .row:not(.selected):hover { background: none; }
+  }
   .row.child { padding-left: 42px; }
   .row.child .title { font-size: 13px; }
   .row.selected { background: color-mix(in srgb, var(--accent) 28%, transparent); }
@@ -3719,9 +3725,10 @@ const STYLES = `
     transition: color 0.1s ease;
   }
   .grip svg { width: 10px; height: 14px; }
-  .row:hover .grip, .row.selected .grip { color: rgba(255, 255, 255, 0.55); }
+  .row.selected .grip { color: rgba(255, 255, 255, 0.55); }
+  @media (hover: hover) { .row:hover .grip { color: rgba(255, 255, 255, 0.55); } }
   #results.dragging, #results.dragging .row, #results.dragging .grip { cursor: grabbing; }
-  #results.dragging .row:hover { background: none; }
+  @media (hover: hover) { #results.dragging .row:hover { background: none; } }
   #results.dragging .row.selected { background: color-mix(in srgb, var(--accent) 28%, transparent); }
   .row.drag-source { opacity: 0.35; }
   .drop-line {
@@ -3782,8 +3789,13 @@ const STYLES = `
     transition: opacity 0.1s ease, background 0.1s ease, color 0.1s ease;
   }
   .close-btn svg { width: 13px; height: 13px; }
-  .row:hover .close-btn, .row.selected .close-btn { opacity: 1; }
-  .close-btn:hover { background: rgba(239, 68, 68, 0.28); color: #fecaca; }
+  .row.selected .close-btn { opacity: 1; }
+  @media (hover: hover) {
+    .row:hover .close-btn { opacity: 1; }
+    .close-btn:hover { background: rgba(239, 68, 68, 0.28); color: #fecaca; }
+  }
+  /* No hover to reveal it on touch, so the x is always there. */
+  @media (hover: none) { .close-btn { opacity: 1; } }
   .title.mono {
     font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
     font-size: 13px;
@@ -3847,9 +3859,11 @@ const STYLES = `
     border-radius: 6px;
     transition: color 0.1s ease, background 0.1s ease;
   }
-  #settings-btn:hover {
-    color: var(--accent);
-    background: rgba(255, 255, 255, 0.08);
+  @media (hover: hover) {
+    #settings-btn:hover {
+      color: var(--accent);
+      background: rgba(255, 255, 255, 0.08);
+    }
   }
 </style>
 `;

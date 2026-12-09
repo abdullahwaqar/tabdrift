@@ -102,6 +102,7 @@
                             "Marks: Tabdrift's own bookmarks, toggled with Ctrl+B or Alt+Shift+B",
                             "Scopes for tabs, marks, history and commands, like Telescope pickers",
                             "Rearrange tabs by dragging them or with Alt+Up/Down, including between windows",
+                            "Firefox containers: see each tab's container, filter with @work, reopen a tab in another container, create, rename and delete containers",
                             "Tab and window commands: pin, mute, unload, sort by site, merge windows, copy all links",
                             "Wide layout with a preview pane",
                             "History search grouped by site",
@@ -176,7 +177,7 @@
                                 "name": "Which search engines does it support?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Google, Bing, DuckDuckGo and DuckDuckGo without AI (noai.duckduckgo.com). Pick your default in settings. The keys g, b, d and n choose one for a single search, typed either before or after the search, like \"g esp32 pinout\" or \"esp32 pinout d\"."
+                                    "text": "Google, Bing, DuckDuckGo and DuckDuckGo without AI (noai.duckduckgo.com). Pick your default in settings. The keys g, b, d and n choose one for a single search, typed either before or after the search, like “g esp32 pinout” or “esp32 pinout d”."
                                 }
                             },
                             {
@@ -184,7 +185,7 @@
                                 "name": "Can I search YouTube, Wikipedia or another site directly?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Yes. Type the site's key, a space and your search: yt for YouTube, ytm for YouTube Music, wiki for Wikipedia, gh for GitHub, mdn for MDN, npm for npm and maps for Google Maps. You can add your own in settings with a name, a key and a results address containing {q}. Your open tabs still come first: the site's row only goes on top when nothing you have open matches."
+                                    "text": "Yes. Type the site’s key, a space and your search: yt for YouTube, ytm for YouTube Music, wiki for Wikipedia, gh for GitHub, mdn for MDN, npm for npm and maps for Google Maps. You can add your own in settings with a name, a key and a results address containing {q}. Your open tabs still come first: the site’s row only goes on top when nothing you have open matches."
                                 }
                             },
                             {
@@ -192,15 +193,15 @@
                                 "name": "Does Tabdrift send my tabs, history or searches anywhere?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "No. Tab and history matching happens inside your browser and nothing is sent to a server. Web searches go straight from Firefox to the engine you picked, the same as searching from the address bar. The only request Tabdrift makes itself is for the optional weather on the new tab page: it sends the place you picked to Open-Meteo, and only after you agree in Firefox's consent prompt."
+                                    "text": "No. Tab and history matching happens inside your browser and nothing is sent to a server. Web searches go straight from Firefox to the engine you picked, the same as searching from the address bar. The only request Tabdrift makes itself is for the optional weather on the new tab page: it sends the place you picked to Open-Meteo, and only after you agree in Firefox’s consent prompt."
                                 }
                             },
                             {
                                 "@type": "Question",
-                                "name": "What's the keyboard shortcut?",
+                                "name": "What’s the keyboard shortcut?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Alt+Shift+K by default. You can change it in Tabdrift's settings. Alt+Shift+C copies the current page's link without tracking parameters."
+                                    "text": "Alt+Shift+K by default. You can change it in Tabdrift’s settings. Alt+Shift+C copies the current page’s link without tracking parameters."
                                 }
                             },
                             {
@@ -224,7 +225,15 @@
                                 "name": "Can I reorder my tabs with Tabdrift?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Yes. Pick the Arrange scope to see your tabs in tab bar order, one section per window. Drag a row to move its tab, or press Alt+Up or Alt+Down (Option on a Mac) to move the highlighted tab one place, and add Shift to send it to the start or end. A tab can move into another window the same way. Pinned tabs stay at the start of the tab bar."
+                                    "text": "Yes. Type = and a space, or pick the Arrange scope, to see your tabs in tab bar order, one section per window. Drag a row to move its tab, or press Alt+Up or Alt+Down (Option on a Mac) to move the highlighted tab one place, and add Shift to send it to the start or end. A tab can move into another window the same way. Pinned tabs stay at the start of the tab bar."
+                                }
+                            },
+                            {
+                                "@type": "Question",
+                                "name": "Does Tabdrift work with Firefox containers?",
+                                "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": "Yes. Tabs in a container show its name in its colour. Type @ and a container’s name, like @work gmail, to list only that container’s tabs, and @none for tabs outside any container. Right arrow on a tab reopens it in another container. In the commands scope you can open a new tab in a container, and create, rename, recolour or delete containers."
                                 }
                             }
                         ]
@@ -279,7 +288,9 @@
                 border-bottom: 1px solid var(--border);
             }
             .nav .wrap {
-                height: 64px;
+                /* Grows to a second row of links instead of pushing past the page edge. */
+                min-height: 64px;
+                padding-block: 12px;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -294,7 +305,7 @@
                 color: var(--accent);
             }
             .brand span {
-                font-size: 14px;
+                font-size: 0.875rem;
                 font-weight: 600;
                 letter-spacing: -0.01em;
                 color: var(--text);
@@ -304,9 +315,11 @@
             }
             .nav-links {
                 display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
                 align-items: center;
-                gap: 18px;
-                font-size: 13px;
+                gap: 8px 18px;
+                font-size: 0.8125rem;
             }
             .nav-links a {
                 color: var(--text-dim);
@@ -319,8 +332,10 @@
                     display: none;
                 }
             }
-            .nav-links a:hover {
-                color: var(--text);
+            @media (hover: hover) {
+                .nav-links a:hover {
+                    color: var(--text);
+                }
             }
             @media (max-width: 520px) {
                 .nav-links a:not(.nav-cta) {
@@ -333,7 +348,7 @@
                 background: var(--text);
                 color: var(--bg) !important;
                 font-weight: 600;
-                font-size: 13px;
+                font-size: 0.8125rem;
             }
 
             /* hero */
@@ -349,8 +364,14 @@
                     align-items: center;
                 }
             }
+            h1,
+            h2,
+            h3,
+            summary {
+                text-wrap: balance;
+            }
             h1 {
-                font-size: 34px;
+                font-size: 2.125rem;
                 line-height: 1.18;
                 letter-spacing: -0.015em;
                 font-weight: 600;
@@ -358,7 +379,7 @@
                 max-width: 22ch;
             }
             .lede {
-                font-size: 15.5px;
+                font-size: 0.9688rem;
                 line-height: 1.6;
                 color: var(--text-dim);
                 max-width: 46ch;
@@ -374,7 +395,7 @@
                 display: flex;
                 align-items: center;
                 gap: 6px;
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 color: var(--text-dim);
             }
             .keycap {
@@ -388,7 +409,7 @@
                 border: 1px solid var(--border-strong);
                 border-radius: 6px;
                 font-family: var(--mono);
-                font-size: 11.5px;
+                font-size: 0.7188rem;
                 color: var(--text);
             }
 
@@ -488,8 +509,14 @@
                 border: none;
                 outline: none;
                 color: var(--text);
-                font-size: 14.5px;
+                font-size: 0.9062rem;
                 font-family: var(--sans);
+            }
+            /* iOS zooms the whole page when a focused input is under 16px. */
+            @media (max-width: 640px) {
+                .demo-input-wrap input {
+                    font-size: 1rem;
+                }
             }
             .demo-input-wrap input::placeholder {
                 color: var(--text-faint);
@@ -498,6 +525,8 @@
                 position: relative;
                 height: 222px;
                 overflow-y: auto;
+                /* Scrolling past the end of the demo list never scrolls the page. */
+                overscroll-behavior: contain;
             }
             /* Arrange: drag a row, or Alt+arrows, to move a tab. */
             .demo-row .grip {
@@ -512,9 +541,13 @@
                 width: 8px;
                 height: 12px;
             }
-            .demo-row:hover .grip,
             .demo-row.selected .grip {
                 color: rgba(255, 255, 255, 0.55);
+            }
+            @media (hover: hover) {
+                .demo-row:hover .grip {
+                    color: rgba(255, 255, 255, 0.55);
+                }
             }
             .demo-results.dragging,
             .demo-results.dragging .demo-row,
@@ -550,10 +583,9 @@
                 display: flex;
                 align-items: center;
                 gap: 2px;
+                flex-wrap: wrap;
                 padding: 5px 10px;
                 border-bottom: 1px solid var(--border);
-                overflow-x: auto;
-                scrollbar-width: none;
             }
             .demo-scope {
                 display: inline-flex;
@@ -564,13 +596,15 @@
                 border-radius: 999px;
                 background: none;
                 font: inherit;
-                font-size: 11px;
+                font-size: 0.6875rem;
                 color: var(--text-faint);
                 cursor: pointer;
                 white-space: nowrap;
             }
-            .demo-scope:hover {
-                color: var(--text);
+            @media (hover: hover) {
+                .demo-scope:hover {
+                    color: var(--text);
+                }
             }
             .demo-scope.on {
                 color: #fff;
@@ -578,7 +612,7 @@
             }
             .demo-scope kbd {
                 font-family: var(--mono);
-                font-size: 9.5px;
+                font-size: 0.5938rem;
                 padding: 1px 4px;
                 border-radius: 3px;
                 background: rgba(255, 255, 255, 0.08);
@@ -608,13 +642,13 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 9px;
+                font-size: 0.5625rem;
                 font-weight: 700;
                 color: rgba(0, 0, 0, 0.65);
                 background: var(--swatch, #9ca3af);
             }
             .demo-row .title {
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 color: var(--text);
                 white-space: nowrap;
                 overflow: hidden;
@@ -627,24 +661,24 @@
                 padding-left: 32px;
             }
             .demo-row.child .title {
-                font-size: 12px;
+                font-size: 0.75rem;
             }
             .demo-empty {
                 padding: 26px 15px;
                 text-align: center;
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 color: var(--text-faint);
             }
             .demo-section-header {
                 padding: 8px 15px 4px;
-                font-size: 10px;
+                font-size: 0.625rem;
                 text-transform: uppercase;
                 letter-spacing: 0.06em;
                 color: var(--text-faint);
             }
             .demo-badge {
                 flex-shrink: 0;
-                font-size: 9.5px;
+                font-size: 0.5938rem;
                 padding: 2px 7px;
                 border-radius: 999px;
                 background: rgba(255, 255, 255, 0.08);
@@ -655,7 +689,7 @@
                 display: flex;
                 justify-content: space-between;
                 padding: 8px 15px;
-                font-size: 10.5px;
+                font-size: 0.6562rem;
                 color: var(--text-faint);
                 border-top: 1px solid var(--border);
             }
@@ -681,12 +715,12 @@
                 align-items: center;
                 gap: 8px;
                 margin-top: 14px;
-                font-size: 12px;
+                font-size: 0.75rem;
                 color: var(--text-faint);
             }
             .demo-chip {
                 font: inherit;
-                font-size: 12px;
+                font-size: 0.75rem;
                 padding: 6px 11px;
                 border-radius: 999px;
                 background: var(--bg-raised-2);
@@ -694,9 +728,11 @@
                 color: var(--text-dim);
                 cursor: pointer;
             }
-            .demo-chip:hover {
-                color: var(--text);
-                border-color: var(--border-strong);
+            @media (hover: hover) {
+                .demo-chip:hover {
+                    color: var(--text);
+                    border-color: var(--border-strong);
+                }
             }
             .demo-row .util-icon {
                 width: 18px;
@@ -717,11 +753,11 @@
             }
             .demo-row .title.mono {
                 font-family: var(--mono);
-                font-size: 12px;
+                font-size: 0.75rem;
             }
             .demo-row .sub {
                 margin-top: 2px;
-                font-size: 10.5px;
+                font-size: 0.6562rem;
                 color: var(--text-faint);
                 white-space: nowrap;
                 overflow: hidden;
@@ -738,14 +774,17 @@
                 max-width: 52ch;
             }
             .block-head h2 {
-                font-size: 21px;
+                font-size: 1.3125rem;
                 font-weight: 600;
                 letter-spacing: -0.01em;
                 margin: 0 0 8px;
             }
             .block-head p {
                 margin: 0;
-                font-size: 14px;
+                /* About 72 characters a line. */
+                max-width: 56ch;
+                text-wrap: pretty;
+                font-size: 0.875rem;
                 line-height: 1.6;
                 color: var(--text-dim);
             }
@@ -767,18 +806,18 @@
             }
             .step-index {
                 font-family: var(--mono);
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 color: var(--text-faint);
                 padding-top: 2px;
             }
             .step h3 {
                 margin: 0 0 4px;
-                font-size: 14.5px;
+                font-size: 0.9062rem;
                 font-weight: 600;
             }
             .step p {
                 margin: 0;
-                font-size: 13.5px;
+                font-size: 0.8438rem;
                 line-height: 1.6;
                 color: var(--text-dim);
                 max-width: 56ch;
@@ -800,24 +839,25 @@
                 flex-direction: column;
                 min-width: 0;
                 padding: 20px;
-                border-radius: 12px;
+                /* Concentric with the code panel at its foot: its 8px radius + 20px padding + 1px border. */
+                border-radius: 29px;
                 background: var(--bg-raised);
                 border: 1px solid var(--border);
             }
             .util-card h3 {
                 margin: 0 0 6px;
-                font-size: 14.5px;
+                font-size: 0.9062rem;
                 font-weight: 600;
             }
             .util-card p {
                 margin: 0 0 16px;
-                font-size: 13px;
+                font-size: 0.8125rem;
                 line-height: 1.6;
                 color: var(--text-dim);
             }
             .util-card code {
                 font-family: var(--mono);
-                font-size: 12px;
+                font-size: 0.75rem;
                 color: var(--text);
             }
             .code-block {
@@ -827,10 +867,10 @@
                 background: var(--bg);
                 border: 1px solid var(--border);
                 font-family: var(--mono);
-                font-size: 11.5px;
+                font-size: 0.75rem;
                 line-height: 1.7;
-                white-space: nowrap;
-                overflow-x: auto;
+                /* Wraps rather than hiding the end of a line behind a scrollbar phones never show. */
+                overflow-wrap: anywhere;
                 color: var(--text-dim);
             }
             .code-block .strike {
@@ -851,7 +891,7 @@
                 display: flex;
                 flex-direction: column;
                 gap: 8px;
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 color: var(--text-dim);
             }
             .key-row div {
@@ -862,8 +902,9 @@
             }
             .util-note {
                 margin: 24px 0 0;
-                max-width: 68ch;
-                font-size: 13px;
+                max-width: 54ch;
+                text-wrap: pretty;
+                font-size: 0.8125rem;
                 line-height: 1.65;
                 color: var(--text-dim);
             }
@@ -871,20 +912,20 @@
             /* customize */
             .customize-grid {
                 display: grid;
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
                 gap: 32px;
             }
-            @media (min-width: 760px) {
+            /* The three cards need about 890px side by side. */
+            @media (min-width: 960px) {
                 .customize-grid {
                     grid-template-columns: repeat(3, auto);
                     justify-content: space-between;
                 }
             }
             .customize-card h3 {
-                font-size: 13px;
-                font-weight: 500;
+                font-size: 0.9062rem;
+                font-weight: 600;
                 margin: 0 0 12px;
-                color: var(--text-dim);
             }
             .swatch-grid {
                 display: grid;
@@ -969,8 +1010,10 @@
             .mini-zone[data-position="bottom"] {
                 top: 66.66%;
             }
-            .mini-zone:hover {
-                background: rgba(255, 255, 255, 0.03);
+            @media (hover: hover) {
+                .mini-zone:hover {
+                    background: rgba(255, 255, 255, 0.03);
+                }
             }
             .mini-card {
                 position: relative;
@@ -1005,7 +1048,7 @@
             }
             .shot figcaption {
                 padding: 12px 16px;
-                font-size: 13px;
+                font-size: 0.8125rem;
                 color: var(--text-dim);
                 border-top: 1px solid var(--border);
             }
@@ -1017,7 +1060,7 @@
             }
             .shot-tabs button {
                 font: inherit;
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 padding: 7px 13px;
                 border-radius: 999px;
                 background: var(--bg-raised-2);
@@ -1025,9 +1068,11 @@
                 color: var(--text-dim);
                 cursor: pointer;
             }
-            .shot-tabs button:hover {
-                color: var(--text);
-                border-color: var(--border-strong);
+            @media (hover: hover) {
+                .shot-tabs button:hover {
+                    color: var(--text);
+                    border-color: var(--border-strong);
+                }
             }
             .shot-tabs button[aria-selected="true"] {
                 background: var(--accent);
@@ -1050,6 +1095,8 @@
             /* search engine picker (customize) */
             .segmented {
                 display: inline-flex;
+                flex-wrap: wrap;
+                max-width: 100%;
                 padding: 3px;
                 gap: 2px;
                 border-radius: 9px;
@@ -1065,12 +1112,14 @@
                 border-radius: 6px;
                 background: none;
                 font: inherit;
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 color: var(--text-dim);
                 cursor: pointer;
             }
-            .segmented button:hover {
-                color: var(--text);
+            @media (hover: hover) {
+                .segmented button:hover {
+                    color: var(--text);
+                }
             }
             .segmented button[aria-checked="true"] {
                 background: var(--accent);
@@ -1086,12 +1135,12 @@
             }
             .segmented kbd {
                 font-family: var(--mono);
-                font-size: 11px;
+                font-size: 0.6875rem;
                 opacity: 0.7;
             }
             .customize-note {
                 margin: 10px 0 0;
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 line-height: 1.55;
                 color: var(--text-faint);
                 max-width: 36ch;
@@ -1369,7 +1418,7 @@
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 6px 8px;
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 color: var(--text-dim);
             }
             .sequence .then {
@@ -1388,7 +1437,7 @@
                 cursor: pointer;
                 padding: 18px 28px 18px 0;
                 position: relative;
-                font-size: 14.5px;
+                font-size: 0.9062rem;
                 font-weight: 600;
             }
             .faq summary::-webkit-details-marker {
@@ -1400,7 +1449,7 @@
                 right: 4px;
                 top: 16px;
                 font-family: var(--mono);
-                font-size: 16px;
+                font-size: 1rem;
                 color: var(--text-faint);
             }
             .faq details[open] summary::after {
@@ -1408,14 +1457,16 @@
             }
             .faq details p {
                 margin: 0 0 18px;
-                max-width: 68ch;
-                font-size: 13.5px;
+                /* About 70 characters a line. */
+                max-width: 54ch;
+                text-wrap: pretty;
+                font-size: 0.8438rem;
                 line-height: 1.65;
                 color: var(--text-dim);
             }
             .faq code {
                 font-family: var(--mono);
-                font-size: 12px;
+                font-size: 0.75rem;
                 color: var(--text);
             }
 
@@ -1430,15 +1481,17 @@
                 gap: 12px 24px;
                 align-items: center;
                 justify-content: space-between;
-                font-size: 12.5px;
+                font-size: 0.7812rem;
                 color: var(--text-faint);
             }
             footer a {
                 color: var(--text-dim);
                 text-decoration: none;
             }
-            footer a:hover {
-                color: var(--text);
+            @media (hover: hover) {
+                footer a:hover {
+                    color: var(--text);
+                }
             }
             .footer-links {
                 display: flex;
@@ -1481,6 +1534,7 @@
                     <a href="#utilities">Utilities</a>
                     <a href="#cleanup">Clean up</a>
                     <a href="#arrange">Arrange</a>
+                    <a href="#containers">Containers</a>
                     <a href="#faq">FAQ</a>
                     <a
                         href="https://github.com/abdullahwaqar/tabdrift"
@@ -1507,7 +1561,7 @@
                     </h1>
                     <p class="lede">
                         Press Alt+Shift+K and type <kbd>gcal</kbd>. Tabdrift jumps
-                        to Google Calendar, even if it's open in another window.
+                        to Google Calendar, even if it’s open in another window.
                         Closed it an hour ago? Same keys, and it comes back from
                         your history. Tabdrift is a free Firefox extension for
                         finding the page you half remember, wherever it is.
@@ -2135,7 +2189,7 @@
                             <h3>Press the shortcut</h3>
                             <p>
                                 The overlay is only injected into the page when
-                                you open it, so the extension isn't running on
+                                you open it, so the extension isn’t running on
                                 every tab all the time.
                             </p>
                         </div>
@@ -2149,7 +2203,7 @@
                                 across every window, and lights up the letters
                                 it matched. Works like fzf: words in any order,
                                 letters can skip ahead, and site names count both
-                                ways, so "google search" and "gcal" land where
+                                ways, so “google search” and “gcal” land where
                                 you meant.
                             </p>
                         </div>
@@ -2195,11 +2249,11 @@
                     <div class="util-card">
                         <h3>Mark what matters</h3>
                         <p>
-                            Marks are Tabdrift's own bookmarks, separate from
-                            Firefox's and with no extra permission. Mark any row
-                            in the box, or the page you're on without opening
+                            Marks are Tabdrift’s own bookmarks, separate from
+                            Firefox’s and with no extra permission. Mark any row
+                            in the box, or the page you’re on without opening
                             it. Marks you open often rank higher, and a marked
-                            page that's already open switches to its tab.
+                            page that’s already open switches to its tab.
                         </p>
                         <div class="key-row">
                             <div>
@@ -2214,7 +2268,7 @@
                                     class="keycap"
                                     >Shift</span
                                 >+<span class="keycap">B</span>
-                                <span>mark the page you're on</span>
+                                <span>mark the page you’re on</span>
                             </div>
                         </div>
                     </div>
@@ -2222,13 +2276,14 @@
                         <h3>Search one kind of thing</h3>
                         <p>
                             Start with a symbol and a space to search only
-                            tabs, marks, history or commands, like Telescope's
-                            pickers. They're the same keys Firefox's address bar
-                            uses. Tab cycles through them, and on to Arrange,
-                            which lists your tabs in tab bar order.
+                            tabs, marks, history or commands, like Telescope’s
+                            pickers. Most are the keys Firefox’s address bar
+                            uses, and = opens Arrange, which lists your tabs in
+                            tab bar order. Tab cycles through them all.
                         </p>
                         <div class="code-block">
                             <span class="keep">%</span> tabs &nbsp;
+                            <span class="keep">=</span> arrange &nbsp;
                             <span class="keep">*</span> marks<br />
                             <span class="keep">^</span> history &nbsp;
                             <span class="keep">&gt;</span> commands<br />
@@ -2258,7 +2313,7 @@
                 <p class="util-note">
                     The box is wider now, with a preview pane beside the
                     results: the full address, when you last used a tab or
-                    visited a page, which window it's in, and the tabs a clean
+                    visited a page, which window it’s in, and the tabs a clean
                     up row is about to close. Pick Compact, Wide or Full in
                     settings, or turn the preview off. Marks live in your
                     Firefox profile, so settings can export them to a file and
@@ -2315,7 +2370,7 @@
                     <div class="util-card">
                         <h3>Open it where you want</h3>
                         <p>
-                            A new tab by default, the tab you're on with Shift,
+                            A new tab by default, the tab you’re on with Shift,
                             or a background tab with Ctrl so you can queue up a
                             few searches.
                         </p>
@@ -2345,10 +2400,10 @@
                     Your tabs still come first. When something you typed matches
                     an open tab, the tab stays on top and the search sits under
                     it, so switching works the way it always has. Searching for
-                    something like "vitamin d"? The key row goes first, and the
+                    something like “vitamin d”? The key row goes first, and the
                     full text with your default engine is one arrow press below.
                     Searches go straight to the engine you picked. Tabdrift
-                    doesn't see, log or store them, and it needs no extra
+                    doesn’t see, log or store them, and it needs no extra
                     permissions for this.
                 </p>
             </section>
@@ -2358,8 +2413,8 @@
                     <h2>Search a site directly</h2>
                     <p>
                         Skip the search engine when you already know where the
-                        answer is. Type a site's key, a space and your search,
-                        and Enter takes you straight to that site's results.
+                        answer is. Type a site’s key, a space and your search,
+                        and Enter takes you straight to that site’s results.
                     </p>
                 </div>
                 <div class="util-grid">
@@ -2389,7 +2444,7 @@
                     <div class="util-card">
                         <h3>Your tabs still come first</h3>
                         <p>
-                            The site's row goes on top only when nothing you
+                            The site’s row goes on top only when nothing you
                             have open matches. Otherwise it waits under your
                             tabs and marks, so <code>gh issues</code> still
                             finds the GitHub tab you already have.
@@ -2428,9 +2483,9 @@
 
             <section class="block" id="new-tab">
                 <div class="block-head">
-                    <h2>A new tab page that's ready when you are</h2>
+                    <h2>A new tab page that’s ready when you are</h2>
                     <p>
-                        Ctrl+T opens Tabdrift's own page instead of Firefox
+                        Ctrl+T opens Tabdrift’s own page instead of Firefox
                         Home. The cursor starts in its search box, so you type
                         straight away: tabs, history, the web and addresses, all
                         from the same box as the overlay.
@@ -2497,7 +2552,7 @@
                         <h3>Search first</h3>
                         <p>
                             Firefox normally parks the cursor in the address
-                            bar. Tabdrift's page takes it instead, so Ctrl+T and
+                            bar. Tabdrift’s page takes it instead, so Ctrl+T and
                             typing is all it takes. Enter loads the result in
                             that same tab.
                         </p>
@@ -2621,7 +2676,7 @@
                     <div class="util-card">
                         <h3>Open the site, or the exact page</h3>
                         <p>
-                            Enter opens the site's front page and the site takes
+                            Enter opens the site’s front page and the site takes
                             you where you need to go, like login or your last
                             workspace. Shift+Enter opens the last page you
                             visited there.
@@ -2629,7 +2684,7 @@
                         <div class="key-row">
                             <div>
                                 <span class="keycap">Enter</span>
-                                <span>open the site's front page</span>
+                                <span>open the site’s front page</span>
                             </div>
                             <div>
                                 <span class="keycap">Shift</span>+<span
@@ -2684,8 +2739,8 @@
                         <h3>Open and stay</h3>
                         <p>
                             The link opens in a new background tab, so the page
-                            you're on doesn't change. A count in the footer
-                            tells you how many you've opened so far.
+                            you’re on doesn’t change. A count in the footer
+                            tells you how many you’ve opened so far.
                         </p>
                         <div class="key-row">
                             <div>
@@ -2743,9 +2798,9 @@
                     It works on history rows and on the open rows under
                     Utilities (open website, open clean link, Wayback Machine),
                     and Ctrl-clicking a row does the same. Add Shift to open a
-                    site's last page instead of its front page. On a Mac, use
+                    site’s last page instead of its front page. On a Mac, use
                     Cmd instead of Ctrl. Switching to an open tab always closes
-                    the overlay, because you're leaving that page.
+                    the overlay, because you’re leaving that page.
                 </p>
             </section>
 
@@ -2785,7 +2840,7 @@
                             click ids, unwraps redirect links from Google,
                             Outlook Safe Links, Facebook and LinkedIn, and
                             shortens Amazon product links. Parameters that
-                            aren't tracking are left exactly as they were.
+                            aren’t tracking are left exactly as they were.
                         </p>
                         <div class="code-block">
                             <span class="strike"
@@ -2797,7 +2852,7 @@
                     <div class="util-card">
                         <h3>Copy without opening anything</h3>
                         <p>
-                            Copy the current page's clean link with a shortcut,
+                            Copy the current page’s clean link with a shortcut,
                             or from the right-click menu on any link. With Quick
                             copy on, pasting into the overlay copies the result
                             straight away.
@@ -2808,7 +2863,7 @@
                                     class="keycap"
                                     >Shift</span
                                 >+<span class="keycap">C</span>
-                                <span>copy this page's clean link</span>
+                                <span>copy this page’s clean link</span>
                             </div>
                             <div>
                                 <span>Right-click a link, then</span>
@@ -2832,7 +2887,7 @@
                     <h2>Clean up your tabs</h2>
                     <p>
                         Open Tabdrift and your tabs are listed, most recent
-                        first. Close the ones you're done with without leaving
+                        first. Close the ones you’re done with without leaving
                         the keyboard or waiting on each one to load.
                     </p>
                 </div>
@@ -2843,7 +2898,7 @@
                             Press the keys on the highlighted tab and it closes.
                             The overlay stays open and the highlight moves down,
                             so you can tap through a pile. Holding the keys
-                            doesn't repeat.
+                            doesn’t repeat.
                         </p>
                         <div class="key-row">
                             <div>
@@ -2885,7 +2940,7 @@
                     </div>
                 </div>
                 <p class="util-note">
-                    Pinned tabs are never closed in bulk, and the tab you're on
+                    Pinned tabs are never closed in bulk, and the tab you’re on
                     is never closed from its own overlay. Tabs closed from
                     Tabdrift are ordinary closed tabs, so Ctrl+Shift+T
                     (Cmd+Shift+T on Mac) brings them back. You can turn off the
@@ -2964,11 +3019,75 @@
                 </div>
                 <p class="util-note">
                     Pinned tabs stay at the start of the tab bar, as Firefox
-                    requires: an unpinned tab can't move in among them, and a
-                    pinned one can't move out. The tab you opened Tabdrift on
+                    requires: an unpinned tab can’t move in among them, and a
+                    pinned one can’t move out. The tab you opened Tabdrift on
                     can move within its window but not to another one. Get to
-                    Arrange with Tab, a click on it in the scope bar, or Move
-                    this tab along the tab bar in a tab's actions.
+                    Arrange by typing = and a space, with Tab, a click on it in
+                    the scope bar, or Move this tab along the tab bar in a
+                    tab’s actions.
+                </p>
+            </section>
+
+            <section class="block" id="containers">
+                <div class="block-head">
+                    <h2>Containers, from the keyboard</h2>
+                    <p>
+                        Keep work, personal and shopping logins apart without
+                        reaching for the mouse. Every tab shows the container
+                        it’s in, in that container’s colour.
+                    </p>
+                </div>
+                <div class="util-grid">
+                    <div class="util-card">
+                        <h3>Filter by container</h3>
+                        <p>
+                            Type @ and a container’s name to list only its tabs.
+                            The start of a name is enough. Nothing open? The same
+                            search opens in a new tab in that container.
+                        </p>
+                        <div class="code-block">
+                            <span class="keep">@work</span> gmail<br />
+                            <span class="keep">@shop</span> wiki
+                            <span class="dim">&rarr; search it in Shopping</span><br />
+                            <span class="keep">@none</span>
+                            <span class="dim">tabs outside any container</span>
+                        </div>
+                    </div>
+                    <div class="util-card">
+                        <h3>Move a tab to another container</h3>
+                        <p>
+                            Right arrow on a tab, then Reopen in a container. The
+                            page opens again in the same spot in the container
+                            you pick, and the old tab closes. Firefox can’t
+                            switch a tab’s container in place.
+                        </p>
+                        <div class="key-row">
+                            <div>
+                                <span class="keycap">&rarr;</span>
+                                <span>tab actions, then Reopen in a container</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="util-card">
+                        <h3>Manage them in &gt;</h3>
+                        <p>
+                            Open a new tab in any container, make a new one, or
+                            pick one to rename it, change its colour, close its
+                            tabs or delete it. Closing and deleting ask for a
+                            second Enter.
+                        </p>
+                        <div class="key-row">
+                            <div>
+                                <span class="keycap">&gt;</span>
+                                <span>New tab in Work, New container, Manage containers</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="util-note">
+                    Uses the contextualIdentities and cookies permissions.
+                    Firefox needs cookies before an extension can open a tab in
+                    a container. Tabdrift never reads your cookies.
                 </p>
             </section>
 
@@ -2979,7 +3098,7 @@
                         Pick an accent color, where the overlay sits on screen
                         and your default search engine, and switch Quick copy,
                         the tab list, history grouping and keeping the overlay
-                        open after opening a link on or off. It's all in one
+                        open after opening a link on or off. It’s all in one
                         settings page. Try them here, the demo above follows
                         along.
                     </p>
@@ -3104,8 +3223,8 @@
                             (noai.duckduckgo.com). Pick your default in
                             settings. The keys g, b, d and n choose one for a
                             single search, typed either before or after the
-                            search, like &quot;g esp32 pinout&quot; or
-                            &quot;esp32 pinout d&quot;.
+                            search, like “g esp32 pinout” or
+                            “esp32 pinout d”.
                         </p>
                     </details>
                     <details>
@@ -3114,13 +3233,13 @@
                             directly?
                         </summary>
                         <p>
-                            Yes. Type the site&#x27;s key, a space and your
+                            Yes. Type the site’s key, a space and your
                             search: yt for YouTube, ytm for YouTube Music, wiki
                             for Wikipedia, gh for GitHub, mdn for MDN, npm for
                             npm and maps for Google Maps. You can add your own
                             in settings with a name, a key and a results address
                             containing {q}. Your open tabs still come first: the
-                            site&#x27;s row only goes on top when nothing you
+                            site’s row only goes on top when nothing you
                             have open matches.
                         </p>
                     </details>
@@ -3134,19 +3253,19 @@
                             browser and nothing is sent to a server. Web
                             searches go straight from Firefox to the engine you
                             picked, the same as searching from the address bar.
-                            Tabdrift doesn&#x27;t log them. The only request
+                            Tabdrift doesn’t log them. The only request
                             Tabdrift makes itself is for the optional weather on
                             the new tab page: it sends the place you picked to
                             Open-Meteo, and only after you agree in
-                            Firefox&#x27;s consent prompt.
+                            Firefox’s consent prompt.
                         </p>
                     </details>
                     <details>
-                        <summary>What&#x27;s the keyboard shortcut?</summary>
+                        <summary>What’s the keyboard shortcut?</summary>
                         <p>
                             Alt+Shift+K by default. You can change it in
-                            Tabdrift&#x27;s settings. Alt+Shift+C copies the
-                            current page&#x27;s link without tracking
+                            Tabdrift’s settings. Alt+Shift+C copies the
+                            current page’s link without tracking
                             parameters.
                         </p>
                     </details>
@@ -3172,13 +3291,26 @@
                     <details>
                         <summary>Can I reorder my tabs with Tabdrift?</summary>
                         <p>
-                            Yes. Pick the Arrange scope to see your tabs in tab
-                            bar order, one section per window. Drag a row to
+                            Yes. Type = and a space, or pick the Arrange scope,
+                            to see your tabs in tab bar order, one section per
+                            window. Drag a row to
                             move its tab, or press Alt+&uarr; or Alt+&darr;
                             (Option on a Mac) to move the highlighted tab one
                             place. Add Shift to send it to the start or end. A
                             tab can move into another window the same way, and
                             pinned tabs stay at the start of the tab bar.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Does Tabdrift work with Firefox containers?</summary>
+                        <p>
+                            Yes. Tabs in a container show its name in its
+                            colour. Type @ and a container’s name, like @work
+                            gmail, to list only that container’s tabs, and @none
+                            for tabs outside any container. Right arrow on a tab
+                            reopens it in another container. In the commands
+                            scope you can open a new tab in a container, and
+                            create, rename, recolour or delete containers.
                         </p>
                     </details>
                 </div>
@@ -3257,7 +3389,7 @@
                         url: "mail.example.com/inbox",
                     },
                     {
-                        title: "Deploy logs - Netlify",
+                        title: "Deploy logs – Netlify",
                         url: "app.netlify.com/deploys",
                     },
                     {
@@ -3303,7 +3435,7 @@
                 var SCOPES = [
                     { id: "all", label: "All", key: "" },
                     { id: "tabs", label: "Tabs", key: "%" },
-                    { id: "arrange", label: "Arrange", key: "" },
+                    { id: "arrange", label: "Arrange", key: "=" },
                     { id: "marks", label: "Marks", key: "*" },
                     { id: "history", label: "History", key: "^" },
                     { id: "commands", label: "Commands", key: ">" },
@@ -4431,7 +4563,7 @@
 
                 const filter = (query) => {
                     // "* rust" switches to marks, like Firefox's address bar.
-                    const prefix = query.match(/^([%*^>])\s/);
+                    const prefix = query.match(/^([%=*^>])\s/);
                     if (prefix) {
                         scope = SCOPES.find((sc) => sc.key === prefix[1]).id;
                         query = query.slice(2);
