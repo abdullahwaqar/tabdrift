@@ -874,7 +874,8 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
             actions = computeActions(q, filtered);
             if (inside.stores) {
                 commandRows = openInContainerRows(inside.stores, inside.rest);
-                historyQuery = "";
+                // "@work gith" also lists matching pages from history, which then open in that container.
+                historyQuery = scope === "all" && inside.stores.size === 1 ? inside.rest : "";
             }
         } else if (scope === "commands") {
             const all = buildCommands();
@@ -906,7 +907,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
 
         selectedIndex = defaultIndex();
         renderResults();
-        queueSearch(historyQuery);
+        queueSearch(historyQuery, q);
     }
 
     /** Search and "go to" rows. See planWebRows in web-rows.ts for when they go on top. */
@@ -923,7 +924,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
     }
 
     /** History lives in the background script, so it arrives a moment after the tabs. */
-    function queueSearch(query: string) {
+    function queueSearch(query: string, typed = query) {
         if (searchTimer) {
             clearTimeout(searchTimer);
         }
@@ -937,12 +938,13 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
         const grouped = settings?.groupHistory ?? true;
         const maxResults = grouped ? HISTORY_POOL_GROUPED : scoped ? HISTORY_SCOPED_LIMIT : HISTORY_POOL_PLAIN;
         // The input or scope changed (or the overlay closed) while a reply was on its way.
-        const stale = () => requestId !== searchRequestId || scope !== forScope || (input?.value.trim() ?? "") !== query;
+        const stale = () => requestId !== searchRequestId || scope !== forScope || (input?.value.trim() ?? "") !== typed;
         const ask = (deep: boolean) => send<{ items?: HistoryInfo[]; complete?: boolean } | undefined>({ action: "searchHistory", query, maxResults, deep });
 
         const show = (found: HistoryInfo[]) => {
             // Pages already open (or marked) show up higher in the combined list. In a scope, they stay.
-            const pages = found.filter((h) => h.url && (scoped || (!openTabFor(h.url) && !isMarked(h.url))));
+            // Under "@work", a page open in another container is still worth reopening here.
+            const pages = found.filter((h) => h.url && (scoped || containerFilter || (!openTabFor(h.url) && !isMarked(h.url))));
             if (query) {
                 for (const h of pages) {
                     hits.set(h, { t: h.titlePos ?? [], s: h.subPos ?? [], score: h.score ?? 0 });
@@ -1981,6 +1983,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
                 ...actions.map((data): ResultRow => ({ kind: "action", data })),
                 ...filtered.map((data): ResultRow => ({ kind: "tab", data })),
                 ...commandRows.map((data): ResultRow => ({ kind: "cmd", data })),
+                ...historyRows(),
             ];
         }
         if (scope === "arrange") {
@@ -2045,7 +2048,7 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
             if (scope === "history") {
                 return input?.value.trim() ? "History" : "Recently visited";
             }
-            return "From history";
+            return containerFilter ? `From history \u00b7 opens in ${containerFilter.label}` : "From history";
         }
         if (containerFilter) {
             return `${containerFilter.label} tabs \u00b7 ${filtered.length}`;
@@ -3208,6 +3211,11 @@ export function mountPalette(mode: PaletteMode, origin: PaletteOrigin = {}, hook
     /** A site row opens the site's front page (the site sorts out login and redirects). Pass exact to open the last page instead. */
     async function openHistoryEntry(entry: HistoryInfo, exact = false, stay = false) {
         const url = entry.site && !exact ? `${entry.site.origin}/` : entry.url;
+        const store = containerFilter?.stores.size === 1 ? [...containerFilter.stores][0] : undefined;
+        if (store && url) {
+            await containerRequest({ op: "open", cookieStoreId: store, url }, true);
+            return;
+        }
         await openLink(url, entry.title, stay);
     }
 
