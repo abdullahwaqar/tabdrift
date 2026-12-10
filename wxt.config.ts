@@ -5,7 +5,7 @@ export default defineConfig({
     manifest: {
         name: "Tabdrift",
         description: "A fast tab switcher. Default: Alt+Shift+K.",
-        version: "2.4.0",
+        version: "2.4.1",
         // contextualIdentities lists and edits containers; cookies lets tabs.create pick one.
         permissions: [
             "tabs",
